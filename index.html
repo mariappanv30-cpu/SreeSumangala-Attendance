@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Manali Division • Attendance Portal</title>
+  <link id="pwaManifestLink" rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body { background: #f1f5f9; color: #0f172a; }
+    .glass-card { background: rgba(255,255,255,0.96); backdrop-filter: blur(8px); }
+    .pill-btn { transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease; }
+    .pill-btn:active { transform: scale(0.95); }
+    .toast-enter { animation: toastIn 0.2s ease-out; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[90] flex flex-col gap-2 max-w-sm w-full px-3 sm:px-0 pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Full-frame logo container (no clipping) -->
+        <div class="h-11 min-w-[56px] max-w-[120px] px-2 rounded-xl bg-slate-900 flex items-center justify-center shrink-0 overflow-hidden border border-slate-800">
+          <img id="brandLogoImg" src="" alt="Logo" class="max-h-9 max-w-full object-contain hidden" />
+          <span id="brandLogoFallback" class="text-[11px] font-extrabold tracking-wider text-white whitespace-nowrap">SUMANGALA</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs sm:text-sm font-extrabold tracking-wide text-slate-900 uppercase truncate">Manali Division • Attendance</span>
+            <span id="roleBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-white">LOCKED</span>
+            <span id="syncStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Local</span>
+          </div>
+          <p class="text-[11px] text-slate-500 truncate">Sree Sumangala Metals &amp; Industries (P) Ltd.</p>
+        </div>
+      </div>
+
+      <div id="headerActions" class="hidden items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btnAdminLoginTop" type="button" onclick="openAuthModal('admin')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white hover:bg-slate-800">Admin Login</button>
+        <button id="btnSwitchStaff" type="button" onclick="switchToStaffMode()" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 hover:bg-slate-200">Staff View</button>
+        <button id="btnCloudConfig" type="button" onclick="openCloudModal()" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">Online Sync</button>
+        <button id="btnChangePin" type="button" onclick="openPinModal()" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100">Change PIN</button>
+        <button id="btnLogout" type="button" onclick="logoutSession()" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Login / Role Gate -->
+  <main id="authGate" class="max-w-md mx-auto px-4 py-10">
+    <div class="glass-card rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
+      <div class="text-center space-y-1">
+        <h1 class="text-lg font-extrabold text-slate-900">Attendance Portal</h1>
+        <p class="text-xs text-slate-500">Select Admin or Staff to continue</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+        <button id="tabRoleAdmin" type="button" onclick="setGateTab('admin')" class="py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm">Admin</button>
+        <button id="tabRoleStaff" type="button" onclick="setGateTab('staff')" class="py-2 rounded-lg text-xs font-bold text-slate-600">Staff Check-In</button>
+      </div>
+
+      <!-- Admin Form -->
+      <form id="adminLoginForm" onsubmit="handleAdminLogin(event)" class="space-y-3">
+        <div id="adminPinSetupNotice" class="hidden text-[11px] font-semibold px-3 py-2 rounded-xl bg-amber-50 text-amber-900 border border-amber-200">
+          First-time setup: Create your own Admin PIN (4+ digits).
+        </div>
+        <div>
+          <label id="adminPinLabel" class="block text-xs font-semibold text-slate-700 mb-1">Admin PIN</label>
+          <input id="adminPinInput" type="password" inputmode="numeric" minlength="4" placeholder="Enter your Admin PIN" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" required />
+        </div>
+        <div id="adminPinConfirmWrap" class="hidden">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Confirm Admin PIN</label>
+          <input id="adminPinConfirmInput" type="password" inputmode="numeric" minlength="4" placeholder="Re-enter your Admin PIN" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+        </div>
+        <button id="adminSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold hover:bg-slate-800">Open Admin Console</button>
+      </form>
+
+      <!-- Staff Form -->
+      <form id="staffLoginForm" onsubmit="handleStaffLogin(event)" class="hidden space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Employee ID or Name</label>
+          <input id="staffIdInput" type="text" placeholder="e.g. EMP01 or Ravi" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" required />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-bold hover:bg-emerald-800">Continue as Staff</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- Staff Self-Check-In & Leave Request View -->
+  <main id="staffPortal" class="hidden max-w-xl mx-auto px-4 py-6 space-y-4">
+    <div class="glass-card rounded-2xl border border-slate-200 p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 id="staffGreeting" class="text-base font-extrabold text-slate-900">Staff Check-In</h2>
+          <p class="text-xs text-slate-500">Requests stay pending until Admin approves</p>
+        </div>
+        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Approval Required</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Date</label>
+          <input id="staffDate" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Request Type</label>
+          <select id="staffStatusSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+            <option value="P">Present (P)</option>
+            <option value="L">Leave Request (L)</option>
+            <option value="CO">Comp-Off Request (CO)</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Reason / Note (optional)</label>
+        <input id="staffNoteInput" type="text" placeholder="e.g. Fever / Personal work" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+      </div>
+
+      <button type="button" onclick="submitStaffRequest()" class="w-full py-3 rounded-xl bg-emerald-700 text-white font-bold text-sm hover:bg-emerald-800">Send Request to Admin</button>
+      <div id="staffFeedback" class="hidden text-xs font-semibold px-3 py-2 rounded-xl bg-amber-50 text-amber-900 border border-amber-200"></div>
+    </div>
+
+    <div class="glass-card rounded-2xl border border-slate-200 p-4 space-y-2">
+      <h3 class="text-xs font-extrabold uppercase tracking-wide text-slate-700">My Recent Requests</h3>
+      <div id="staffMyRequests" class="space-y-2 text-xs text-slate-600"></div>
+    </div>
+  </main>
+
+  <!-- Admin Main App Shell -->
+  <main id="adminApp" class="hidden max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-4">
+    <div class="flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+        <button id="tabDaily" type="button" onclick="switchTab('daily')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white">Daily Register</button>
+        <button id="tabApprovals" type="button" onclick="switchTab('approvals')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 flex items-center gap-1.5">
+          Approvals
+          <span id="pendingBadgeCount" class="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500 text-white">0</span>
+        </button>
+        <button id="tabDirectory" type="button" onclick="switchTab('directory')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">Staff</button>
+        <button id="tabMonthly" type="button" onclick="switchTab('monthly')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">Monthly</button>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" onclick="exportBackupJson()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">Backup JSON</button>
+        <label class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer">
+          Restore JSON
+          <input type="file" accept="application/json" onchange="importBackupJson(event)" class="hidden" />
+        </label>
+        <button type="button" onclick="openAuditModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">Audit Log</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: DAILY -->
+    <section id="viewDaily" class="space-y-4">
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div class="glass-card rounded-xl border border-slate-200 p-3">
+          <div class="text-[11px] font-semibold text-slate-500">Approved Present</div>
+          <div id="kpiPresent" class="text-xl font-extrabold text-emerald-700 mt-0.5">0</div>
+        </div>
+        <div class="glass-card rounded-xl border border-slate-200 p-3">
+          <div class="text-[11px] font-semibold text-slate-500">Absent / Unmarked</div>
+          <div id="kpiAbsent" class="text-xl font-extrabold text-rose-700 mt-0.5">0</div>
+        </div>
+        <div class="glass-card rounded-xl border border-slate-200 p-3">
+          <div class="text-[11px] font-semibold text-slate-500">WO / CO</div>
+          <div id="kpiWoCo" class="text-xl font-extrabold text-indigo-700 mt-0.5">0</div>
+        </div>
+        <div class="glass-card rounded-xl border border-slate-200 p-3">
+          <div class="text-[11px] font-semibold text-slate-500">Paid OT Hrs</div>
+          <div id="kpiPaidOt" class="text-xl font-extrabold text-slate-900 mt-0.5">0</div>
+        </div>
+        <div class="glass-card rounded-xl border border-slate-200 p-3 col-span-2 sm:col-span-1">
+          <div class="text-[11px] font-semibold text-slate-500">Pending Approval</div>
+          <div id="kpiPending" class="text-xl font-extrabold text-amber-600 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center gap-2.5 justify-between">
+        <div class="flex items-center gap-2 flex-wrap">
+          <input id="dailyDate" type="date" onchange="renderAll()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white" />
+          <input id="searchInput" type="search" oninput="renderAll()" placeholder="Search name or ID..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white w-44 sm:w-56" />
+          <select id="deptFilter" onchange="renderAll()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white font-semibold">
+            <option value="ALL">All Departments</option>
+          </select>
+        </div>
+        <button type="button" onclick="markAllFilteredPresent()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800">Mark Filtered Present</button>
+      </div>
+
+      <div class="glass-card rounded-2xl border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-600">
+                <th class="py-2.5 px-3">Employee</th>
+                <th class="py-2.5 px-3">Status (Admin)</th>
+                <th class="py-2.5 px-3">Approval</th>
+                <th class="py-2.5 px-3">OT Hrs</th>
+                <th class="py-2.5 px-3">CO Bal</th>
+                <th class="py-2.5 px-3">Remarks</th>
+              </tr>
+            </thead>
+            <tbody id="dailyTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+        <div id="dailyEmpty" class="hidden p-8 text-center text-slate-500 text-sm">No matching records.</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: APPROVALS -->
+    <section id="viewApprovals" class="hidden space-y-3">
+      <div class="glass-card rounded-2xl border border-slate-200 p-4 flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">Pending Staff Attendance &amp; Leave Requests</h2>
+          <p class="text-xs text-slate-500">Nothing counts in attendance, leave, or Comp-Off until you approve it.</p>
+        </div>
+        <button type="button" onclick="approveAllPending()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800">Approve All Pending</button>
+      </div>
+      <div id="approvalsList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- TAB 3: DIRECTORY -->
+    <section id="viewDirectory" class="hidden space-y-3">
+      <div class="glass-card rounded-2xl border border-slate-200 p-4">
+        <h2 class="text-sm font-extrabold text-slate-900 mb-3">Add Staff Member</h2>
+        <form onsubmit="addEmployee(event)" class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+          <input id="newEmpId" type="text" placeholder="ID (e.g. EMP09)" required class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <input id="newEmpName" type="text" placeholder="Full Name" required class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <input id="newEmpDept" type="text" placeholder="Department" required class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <select id="newEmpOt" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+            <option value="true">OT Eligible</option>
+            <option value="false">No OT</option>
+          </select>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">Add Staff</button>
+        </form>
+      </div>
+
+      <div class="glass-card rounded-2xl border border-slate-200 overflow-hidden">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-600">
+              <th class="py-2.5 px-3">ID</th>
+              <th class="py-2.5 px-3">Name</th>
+              <th class="py-2.5 px-3">Dept</th>
+              <th class="py-2.5 px-3">CO Bal</th>
+              <th class="py-2.5 px-3">Action</th>
+            </tr>
+          </thead>
+          <tbody id="directoryTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: MONTHLY -->
+    <section id="viewMonthly" class="hidden space-y-3">
+      <div class="glass-card rounded-2xl border border-slate-200 p-4 flex items-center justify-between flex-wrap gap-2">
+        <div class="flex items-center gap-2">
+          <label class="text-xs font-bold text-slate-700">Month:</label>
+          <input id="monthPicker" type="month" onchange="renderMonthly()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <button type="button" onclick="exportMonthlyCsv()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800">Export CSV</button>
+      </div>
+      <div class="glass-card rounded-2xl border border-slate-200 overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-600">
+              <th class="py-2.5 px-3">Employee</th>
+              <th class="py-2.5 px-3">P</th>
+              <th class="py-2.5 px-3">A</th>
+              <th class="py-2.5 px-3">H</th>
+              <th class="py-2.5 px-3">L</th>
+              <th class="py-2.5 px-3">WO</th>
+              <th class="py-2.5 px-3">CO</th>
+              <th class="py-2.5 px-3">OT Hrs</th>
+            </tr>
+          </thead>
+          <tbody id="monthlyTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Change Admin PIN Modal -->
+  <div id="pinModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <form onsubmit="handleChangePin(event)" class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-slate-900">Change Admin PIN</h3>
+        <button type="button" onclick="closePinModal()" class="text-slate-500 hover:text-slate-900 font-bold text-sm">✕</button>
+      </div>
+      <input id="currentPinInput" type="password" inputmode="numeric" minlength="4" placeholder="Current Admin PIN" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <input id="newPinInput" type="password" inputmode="numeric" minlength="4" placeholder="New Admin PIN (4+ digits)" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closePinModal()" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800">Save PIN</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Audit Log Modal -->
+  <div id="auditModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full max-h-[80vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-slate-900">Audit Log</h3>
+        <button type="button" onclick="closeAuditModal()" class="text-slate-500 hover:text-slate-900 font-bold text-sm">✕</button>
+      </div>
+      <div id="auditModalBody" class="p-4 overflow-y-auto space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Cloud Sync Config Modal -->
+  <div id="cloudModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-slate-900">Online Auto-Sync (Firebase Firestore)</h3>
+        <button type="button" onclick="closeCloudModal()" class="text-slate-500 hover:text-slate-900 font-bold text-sm">✕</button>
+      </div>
+      <p class="text-xs text-slate-600">Paste your Firebase Web Config JSON and Workspace ID so phone &amp; laptop auto-sync in real time.</p>
+      <input id="cloudWorkspaceInput" type="text" placeholder="Workspace ID (e.g. sumangala-manali)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <textarea id="cloudConfigInput" rows="6" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono"></textarea>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="disableCloudSync()" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Use Local Only</button>
+        <button type="button" onclick="saveAndConnectCloud()" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">Connect &amp; Sync</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const DEFAULT_DATE = new Date().toISOString().slice(0, 10);
+    const STORAGE_KEY = 'sumangala_attendance_v2';
+    const CLOUD_CFG_KEY = 'sumangala_cloud_cfg_v1';
+    const ADMIN_PIN_HASH_KEY = 'sumangala_admin_pin_hash_v1';
+    const STATUS_CODES = ['P', 'A', 'H', 'L', 'WO', 'CO'];
+
+    const DEFAULT_PEOPLE = [
+      { id: 'EMP01', name: 'Murugan S', dept: 'Melting', otEligible: true, coBalance: 2 },
+      { id: 'EMP02', name: 'Karthik R', dept: 'Rolling', otEligible: true, coBalance: 1 },
+      { id: 'EMP03', name: 'Senthil K', dept: 'Quality', otEligible: false, coBalance: 0 },
+      { id: 'EMP04', name: 'Dinesh M', dept: 'Dispatch', otEligible: true, coBalance: 1 },
+      { id: 'EMP05', name: 'Priya V', dept: 'Accounts', otEligible: false, coBalance: 2 },
+      { id: 'EMP06', name: 'Anitha P', dept: 'HR & Admin', otEligible: false, coBalance: 1 }
+    ];
+
+    let state = loadLocalState();
+    let session = { role: null, staffId: '' };
+    let cloudUnsub = null;
+    let isApplyingRemote = false;
+
+    function initManifest() {
+      const link = document.getElementById('pwaManifestLink');
+      if (link) link.href = './manifest.json';
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+    }
+
+    async function hashPin(pin) {
+      const data = new TextEncoder().encode(pin);
+      const buf = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function hasConfiguredAdminPin() {
+      return Boolean(localStorage.getItem(ADMIN_PIN_HASH_KEY));
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            people: Array.isArray(parsed.people) && parsed.people.length ? parsed.people : structuredClone(DEFAULT_PEOPLE),
+            records: parsed.records && typeof parsed.records === 'object' ? parsed.records : {},
+            audit: Array.isArray(parsed.audit) ? parsed.audit : [],
+            logoUrl: parsed.logoUrl || ''
+          };
+        }
+      } catch (e) {}
+      return { people: structuredClone(DEFAULT_PEOPLE), records: {}, audit: [], logoUrl: '' };
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      if (!isApplyingRemote) pushCloudState();
+    }
+
+    function recKey(date, personId) { return `${date}__${personId}`; }
+    function isSunday(dateStr) { return new Date(dateStr + 'T00:00:00').getDay() === 0; }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = type === 'warn'
+        ? 'bg-amber-900 text-amber-50 border-amber-700'
+        : type === 'error'
+          ? 'bg-rose-900 text-rose-50 border-rose-700'
+          : 'bg-slate-900 text-white border-slate-700';
+      el.className = `toast-enter px-3.5 py-2.5 rounded-xl border text-xs font-semibold shadow-lg ${colors}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function appendAudit(actor, action, detail) {
+      state.audit.unshift({ ts: new Date().toLocaleString(), actor, action, detail });
+      if (state.audit.length > 200) state.audit.length = 200;
+    }
+
+    function setSyncBadge(text, cls) {
+      const el = document.getElementById('syncStatusBadge');
+      if (!el) return;
+      el.textContent = text;
+      el.className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${cls}`;
+    }
+
+    async function connectCloudFromStorage() {
+      if (cloudUnsub) { cloudUnsub(); cloudUnsub = null; }
+      let cfgPack = null;
+      try { cfgPack = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || 'null'); } catch (e) { cfgPack = null; }
+      if (!cfgPack || !cfgPack.config || !cfgPack.workspace) {
+        setSyncBadge('Local', 'bg-slate-100 text-slate-600');
+        return;
+      }
+      try {
+        setSyncBadge('Connecting...', 'bg-amber-100 text-amber-800');
+        const appName = 'sumangala_' + cfgPack.workspace;
+        const existing = getApps().find(a => a.name === appName);
+        const app = existing || initializeApp(cfgPack.config, appName);
+        const auth = getAuth(app);
+        await signInAnonymously(auth);
+        const db = getFirestore(app);
+        const ref = doc(db, 'workspaces', cfgPack.workspace, 'attendance', 'main');
+
+        cloudUnsub = onSnapshot(ref, (snap) => {
+          if (!snap.exists()) {
+            pushCloudState();
+            setSyncBadge('Live Sync', 'bg-emerald-100 text-emerald-800');
+            return;
+          }
+          const remote = snap.data();
+          if (!remote || !remote.state) return;
+          isApplyingRemote = true;
+          state = {
+            people: Array.isArray(remote.state.people) ? remote.state.people : state.people,
+            records: remote.state.records && typeof remote.state.records === 'object' ? remote.state.records : state.records,
+            audit: Array.isArray(remote.state.audit) ? remote.state.audit : state.audit,
+            logoUrl: remote.state.logoUrl || state.logoUrl
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+          isApplyingRemote = false;
+          setSyncBadge('Live Sync', 'bg-emerald-100 text-emerald-800');
+        }, () => setSyncBadge('Sync Error', 'bg-rose-100 text-rose-800'));
+      } catch (e) {
+        setSyncBadge('Sync Error', 'bg-rose-100 text-rose-800');
+      }
+    }
+
+    async function pushCloudState() {
+      let cfgPack = null;
+      try { cfgPack = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || 'null'); } catch (e) { return; }
+      if (!cfgPack || !cfgPack.config || !cfgPack.workspace) return;
+      try {
+        const appName = 'sumangala_' + cfgPack.workspace;
+        const app = getApps().find(a => a.name === appName) || initializeApp(cfgPack.config, appName);
+        const db = getFirestore(app);
+        const ref = doc(db, 'workspaces', cfgPack.workspace, 'attendance', 'main');
+        await setDoc(ref, { updatedAt: Date.now(), state }, { merge: false });
+      } catch (e) {}
+    }
+
+    function syncAdminPinFormUI() {
+      const needsSetup = !hasConfiguredAdminPin();
+      document.getElementById('adminPinSetupNotice').classList.toggle('hidden', !needsSetup);
+      document.getElementById('adminPinLabel').textContent = needsSetup ? 'Create Admin PIN' : 'Admin PIN';
+      document.getElementById('adminPinConfirmWrap').classList.toggle('hidden', !needsSetup);
+      document.getElementById('adminPinConfirmInput').required = needsSetup;
+      document.getElementById('adminSubmitBtn').textContent = needsSetup ? 'Set PIN & Open Admin Console' : 'Open Admin Console';
+    }
+
+    window.setGateTab = function(tab) {
+      const isAdmin = tab === 'admin';
+      document.getElementById('tabRoleAdmin').className = isAdmin ? 'py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm' : 'py-2 rounded-lg text-xs font-bold text-slate-600';
+      document.getElementById('tabRoleStaff').className = !isAdmin ? 'py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm' : 'py-2 rounded-lg text-xs font-bold text-slate-600';
+      document.getElementById('adminLoginForm').classList.toggle('hidden', !isAdmin);
+      document.getElementById('staffLoginForm').classList.toggle('hidden', isAdmin);
+      if (isAdmin) syncAdminPinFormUI();
+    };
+
+    window.handleAdminLogin = async function(e) {
+      e.preventDefault();
+      const pin = document.getElementById('adminPinInput').value.trim();
+      if (pin.length < 4) return showToast('PIN must be at least 4 digits', 'error');
+
+      if (!hasConfiguredAdminPin()) {
+        const confirmPin = document.getElementById('adminPinConfirmInput').value.trim();
+        if (pin !== confirmPin) return showToast('PINs do not match', 'error');
+        localStorage.setItem(ADMIN_PIN_HASH_KEY, await hashPin(pin));
+        appendAudit('ADMIN', 'PIN_SET', 'Initial Admin PIN configured');
+        saveState();
+        showToast('Admin PIN set');
+      } else {
+        if ((await hashPin(pin)) !== localStorage.getItem(ADMIN_PIN_HASH_KEY)) return showToast('Invalid Admin PIN', 'error');
+        showToast('Logged in as Admin');
+      }
+
+      session = { role: 'ADMIN', staffId: '' };
+      document.getElementById('adminPinInput').value = '';
+      document.getElementById('adminPinConfirmInput').value = '';
+      syncSessionUI();
+    };
+
+    window.openPinModal = function() {
+      if (session.role !== 'ADMIN') return;
+      document.getElementById('currentPinInput').value = '';
+      document.getElementById('newPinInput').value = '';
+      document.getElementById('pinModal').classList.remove('hidden');
+    };
+
+    window.closePinModal = function() { document.getElementById('pinModal').classList.add('hidden'); };
+
+    window.handleChangePin = async function(e) {
+      e.preventDefault();
+      if (session.role !== 'ADMIN') return;
+      const cur = document.getElementById('currentPinInput').value.trim();
+      const next = document.getElementById('newPinInput').value.trim();
+      if (next.length < 4) return showToast('New PIN must be at least 4 digits', 'error');
+      const storedHash = localStorage.getItem(ADMIN_PIN_HASH_KEY);
+      if (storedHash && (await hashPin(cur)) !== storedHash) return showToast('Current PIN is incorrect', 'error');
+      localStorage.setItem(ADMIN_PIN_HASH_KEY, await hashPin(next));
+      appendAudit('ADMIN', 'PIN_CHANGE', 'Admin PIN updated');
+      saveState();
+      closePinModal();
+      showToast('Admin PIN updated');
+    };
+
+    window.handleStaffLogin = function(e) {
+      e.preventDefault();
+      const q = document.getElementById('staffIdInput').value.trim().toLowerCase();
+      const person = state.people.find(p => p.id.toLowerCase() === q || p.name.toLowerCase().includes(q));
+      if (!person) return showToast('Staff ID/Name not found', 'error');
+      session = { role: 'STAFF', staffId: person.id };
+      document.getElementById('staffIdInput').value = '';
+      syncSessionUI();
+      showToast(`Welcome, ${person.name}`);
+    };
+
+    window.switchToStaffMode = function() {
+      session = { role: 'STAFF', staffId: state.people[0]?.id || 'EMP01' };
+      syncSessionUI();
+    };
+
+    window.openAuthModal = function(tab) {
+      session = { role: null, staffId: '' };
+      syncSessionUI();
+      setGateTab(tab || 'admin');
+    };
+
+    window.logoutSession = function() {
+      session = { role: null, staffId: '' };
+      syncSessionUI();
+    };
+
+    function syncSessionUI() {
+      const isAdmin = session.role === 'ADMIN';
+      const isStaff = session.role === 'STAFF';
+      document.getElementById('authGate').classList.toggle('hidden', isAdmin || isStaff);
+      document.getElementById('adminApp').classList.toggle('hidden', !isAdmin);
+      document.getElementById('staffPortal').classList.toggle('hidden', !isStaff);
+      document.getElementById('roleBadge').textContent = isAdmin ? 'ADMIN' : (isStaff ? `STAFF • ${session.staffId}` : 'LOCKED');
+
+      const headerActions = document.getElementById('headerActions');
+      headerActions.classList.toggle('hidden', !(isAdmin || isStaff));
+      headerActions.classList.toggle('flex', (isAdmin || isStaff));
+
+      document.getElementById('btnAdminLoginTop').classList.toggle('hidden', !isStaff);
+      document.getElementById('btnSwitchStaff').classList.toggle('hidden', !isAdmin);
+      document.getElementById('btnCloudConfig').classList.toggle('hidden', !isAdmin);
+      document.getElementById('btnChangePin').classList.toggle('hidden', !isAdmin);
+      document.getElementById('btnLogout').classList.toggle('hidden', !(isAdmin || isStaff));
+
+      if (!isAdmin && !isStaff) syncAdminPinFormUI();
+      if (isStaff) {
+        const person = state.people.find(p => p.id === session.staffId);
+        document.getElementById('staffGreeting').textContent = person ? `${person.name} (${person.id})` : 'Staff Check-In';
+        if (!document.getElementById('staffDate').value) document.getElementById('staffDate').value = DEFAULT_DATE;
+        renderStaffRequests();
+      }
+      if (isAdmin) renderAll();
+    }
+
+    window.submitStaffRequest = function() {
+      if (session.role !== 'STAFF') return;
+      const person = state.people.find(p => p.id === session.staffId);
+      if (!person) return;
+      const date = document.getElementById('staffDate').value || DEFAULT_DATE;
+      const status = document.getElementById('staffStatusSelect').value;
+      const note = document.getElementById('staffNoteInput').value.trim();
+      const key = recKey(date, person.id);
+      const prev = state.records[key] || {};
+
+      state.records[key] = {
+        status: prev.approval === 'APPROVED' ? prev.status : status,
+        otHours: prev.approval === 'APPROVED' ? (prev.otHours || 0) : 0,
+        remarks: note || prev.remarks || '',
+        approval: 'PENDING_ADMIN',
+        pendingStatus: status,
+        pendingNote: note,
+        requestedAt: new Date().toLocaleString()
+      };
+
+      appendAudit('STAFF', 'REQUEST', `${person.id} (${date}) requested ${status}`);
+      saveState();
+      const fb = document.getElementById('staffFeedback');
+      fb.textContent = `Sent ${status} request for ${date}. Waiting for Admin approval.`;
+      fb.classList.remove('hidden');
+      renderStaffRequests();
+      showToast('Sent to Admin for approval');
+    };
+
+    function renderStaffRequests() {
+      const box = document.getElementById('staffMyRequests');
+      if (!box) return;
+      const mine = Object.entries(state.records).filter(([k]) => k.endsWith('__' + session.staffId)).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 10);
+      if (!mine.length) return (box.innerHTML = '<div class="text-slate-400">No requests yet.</div>');
+      box.innerHTML = mine.map(([k, r]) => {
+        const date = k.split('__')[0];
+        const status = r.pendingStatus || r.status;
+        const badge = r.approval === 'PENDING_ADMIN'
+          ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Pending</span>'
+          : r.approval === 'REJECTED'
+            ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">Rejected</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Approved</span>';
+        return `<div class="flex items-center justify-between border border-slate-100 rounded-xl px-3 py-2"><div><span class="font-bold text-slate-900">${date}</span> • ${status} ${r.pendingNote ? `(${r.pendingNote})` : ''}</div>${badge}</div>`;
+      }).join('');
+    }
+
+    function applyAdminStatus(personId, date, nextStatus) {
+      if (session.role !== 'ADMIN') return;
+      const person = state.people.find(p => p.id === personId);
+      if (!person) return;
+      const key = recKey(date, personId);
+      const prev = state.records[key] || { status: '', otHours: 0, remarks: '', approval: 'APPROVED' };
+      const sun = isSunday(date);
+
+      if (prev.approval === 'APPROVED') {
+        if (prev.status === 'CO') person.coBalance = (person.coBalance || 0) + 1;
+        if (sun && (prev.status === 'P' || prev.status === 'H')) person.coBalance = (person.coBalance || 0) - 1;
+      }
+
+      if (nextStatus === prev.status && prev.approval === 'APPROVED') {
+        delete state.records[key];
+        appendAudit('ADMIN', 'CLEAR', `${personId} (${date}) cleared`);
+      } else {
+        if (nextStatus === 'CO') person.coBalance = (person.coBalance || 0) - 1;
+        if (sun && (nextStatus === 'P' || nextStatus === 'H')) person.coBalance = (person.coBalance || 0) + 1;
+        state.records[key] = { status: nextStatus, otHours: nextStatus === 'A' ? 0 : (prev.otHours || 0), remarks: prev.remarks || '', approval: 'APPROVED' };
+        appendAudit('ADMIN', 'SET', `${personId} (${date}) → ${nextStatus}`);
+      }
+      saveState();
+      renderAll();
+    }
+
+    window.setAdminStatus = (personId, status) => applyAdminStatus(personId, document.getElementById('dailyDate').value || DEFAULT_DATE, status);
+
+    window.setAdminOt = function(personId, val) {
+      if (session.role !== 'ADMIN') return;
+      const date = document.getElementById('dailyDate').value || DEFAULT_DATE;
+      const key = recKey(date, personId);
+      const prev = state.records[key] || { status: 'P', otHours: 0, remarks: '', approval: 'APPROVED' };
+      prev.otHours = Math.max(0, Number(val) || 0);
+      prev.approval = 'APPROVED';
+      state.records[key] = prev;
+      appendAudit('ADMIN', 'OT', `${personId} (${date}) OT=${prev.otHours}h`);
+      saveState();
+      renderKpis();
+    };
+
+    window.setAdminRemarks = function(personId, val) {
+      if (session.role !== 'ADMIN') return;
+      const date = document.getElementById('dailyDate').value || DEFAULT_DATE;
+      const key = recKey(date, personId);
+      const prev = state.records[key] || { status: '', otHours: 0, remarks: '', approval: 'APPROVED' };
+      prev.remarks = val;
+      state.records[key] = prev;
+      saveState();
+    };
+
+    window.approveRequest = function(key) {
+      if (session.role !== 'ADMIN') return;
+      const rec = state.records[key];
+      if (!rec) return;
+      const [date, personId] = key.split('__');
+      const person = state.people.find(p => p.id === personId);
+      const status = rec.pendingStatus || rec.status || 'P';
+      if (person) {
+        const sun = isSunday(date);
+        if (status === 'CO') person.coBalance = (person.coBalance || 0) - 1;
+        if (sun && (status === 'P' || status === 'H')) person.coBalance = (person.coBalance || 0) + 1;
+      }
+      state.records[key] = { status, otHours: rec.otHours || 0, remarks: rec.pendingNote || rec.remarks || '', approval: 'APPROVED' };
+      appendAudit('ADMIN', 'APPROVE', `${personId} (${date}) approved as ${status}`);
+      saveState();
+      renderAll();
+      showToast(`Approved ${personId}`);
+    };
+
+    window.rejectRequest = function(key) {
+      if (session.role !== 'ADMIN') return;
+      const rec = state.records[key];
+      if (!rec) return;
+      const [date, personId] = key.split('__');
+      rec.approval = 'REJECTED';
+      rec.status = '';
+      appendAudit('ADMIN', 'REJECT', `${personId} (${date}) rejected`);
+      saveState();
+      renderAll();
+      showToast(`Rejected ${personId}`, 'warn');
+    };
+
+    window.approveAllPending = () => Object.keys(state.records).filter(k => state.records[k]?.approval === 'PENDING_ADMIN').forEach(k => window.approveRequest(k));
+
+    window.markAllFilteredPresent = function() {
+      if (session.role !== 'ADMIN') return;
+      const date = document.getElementById('dailyDate').value || DEFAULT_DATE;
+      getFilteredPeople().forEach(p => applyAdminStatus(p.id, date, 'P'));
+      showToast('Marked filtered staff Present');
+    };
+
+    window.addEmployee = function(e) {
+      e.preventDefault();
+      if (session.role !== 'ADMIN') return;
+      const id = document.getElementById('newEmpId').value.trim().toUpperCase();
+      const name = document.getElementById('newEmpName').value.trim();
+      const dept = document.getElementById('newEmpDept').value.trim();
+      const otEligible = document.getElementById('newEmpOt').value === 'true';
+      if (state.people.some(p => p.id === id)) return showToast('Employee ID exists', 'error');
+      state.people.push({ id, name, dept, otEligible, coBalance: 0 });
+      appendAudit('ADMIN', 'ADD_STAFF', `${id} - ${name}`);
+      saveState();
+      e.target.reset();
+      renderAll();
+      showToast('Staff added');
+    };
+
+    window.removeEmployee = function(id) {
+      if (session.role !== 'ADMIN') return;
+      state.people = state.people.filter(p => p.id !== id);
+      appendAudit('ADMIN', 'DEL_STAFF', id);
+      saveState();
+      renderAll();
+    };
+
+    window.switchTab = function(tab) {
+      ['daily', 'approvals', 'directory', 'monthly'].forEach(t => {
+        document.getElementById('view' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab' + t[0].toUpperCase() + t.slice(1));
+        btn.className = t === tab ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white flex items-center gap-1.5' : 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 flex items-center gap-1.5';
+      });
+      if (tab === 'monthly') renderMonthly();
+    };
+
+    window.openAuditModal = function() {
+      const body = document.getElementById('auditModalBody');
+      body.innerHTML = state.audit.length
+        ? state.audit.map(a => `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100"><span class="font-bold text-slate-900">${a.actor}</span> • <span class="text-slate-500">${a.ts}</span><div class="text-slate-700 mt-0.5">${a.detail}</div></div>`).join('')
+        : '<div class="text-slate-400">No audit entries.</div>';
+      document.getElementById('auditModal').classList.remove('hidden');
+    };
+    window.closeAuditModal = () => document.getElementById('auditModal').classList.add('hidden');
+
+    window.openCloudModal = function() {
+      let cfgPack = null;
+      try { cfgPack = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || 'null'); } catch (e) {}
+      document.getElementById('cloudWorkspaceInput').value = cfgPack?.workspace || 'sumangala-manali';
+      document.getElementById('cloudConfigInput').value = cfgPack?.config ? JSON.stringify(cfgPack.config, null, 2) : '';
+      document.getElementById('cloudModal').classList.remove('hidden');
+    };
+    window.closeCloudModal = () => document.getElementById('cloudModal').classList.add('hidden');
+
+    window.saveAndConnectCloud = async function() {
+      const workspace = document.getElementById('cloudWorkspaceInput').value.trim();
+      const raw = document.getElementById('cloudConfigInput').value.trim();
+      if (!workspace || !raw) return showToast('Enter workspace & Firebase config', 'error');
+      try {
+        const config = JSON.parse(raw);
+        localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify({ workspace, config }));
+        closeCloudModal();
+        await connectCloudFromStorage();
+        showToast('Online sync enabled');
+      } catch (e) { showToast('Invalid Firebase JSON', 'error'); }
+    };
+
+    window.disableCloudSync = function() {
+      localStorage.removeItem(CLOUD_CFG_KEY);
+      if (cloudUnsub) { cloudUnsub(); cloudUnsub = null; }
+      setSyncBadge('Local', 'bg-slate-100 text-slate-600');
+      closeCloudModal();
+      showToast('Switched to Local mode');
+    };
+
+    window.exportBackupJson = function() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `sumangala-backup-${DEFAULT_DATE}.json`;
+      a.click();
+    };
+
+    window.importBackupJson = function(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed && Array.isArray(parsed.people) && parsed.records) {
+            state = parsed;
+            saveState();
+            renderAll();
+            showToast('Backup restored');
+          }
+        } catch (err) { showToast('Invalid JSON file', 'error'); }
+      };
+      reader.readAsText(file);
+    };
+
+    window.exportMonthlyCsv = function() {
+      const ym = document.getElementById('monthPicker').value || DEFAULT_DATE.slice(0, 7);
+      const rows = [['ID', 'Name', 'Dept', 'P', 'A', 'H', 'L', 'WO', 'CO', 'OT_Hrs']];
+      state.people.forEach(p => {
+        const c = { P: 0, A: 0, H: 0, L: 0, WO: 0, CO: 0, ot: 0 };
+        Object.entries(state.records).forEach(([k, r]) => {
+          const [d, pid] = k.split('__');
+          if (pid === p.id && d.startsWith(ym) && r.approval === 'APPROVED') {
+            if (c[r.status] !== undefined) c[r.status]++;
+            c.ot += Number(r.otHours) || 0;
+          }
+        });
+        rows.push([p.id, p.name, p.dept, c.P, c.A, c.H, c.L, c.WO, c.CO, c.ot]);
+      });
+      const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `attendance-${ym}.csv`;
+      a.click();
+    };
+
+    function getFilteredPeople() {
+      const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+      const dept = document.getElementById('deptFilter')?.value || 'ALL';
+      return state.people.filter(p => (dept === 'ALL' || p.dept === dept) && (!q || p.id.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)));
+    }
+
+    function renderDeptOptions() {
+      const sel = document.getElementById('deptFilter');
+      if (!sel) return;
+      const cur = sel.value || 'ALL';
+      const depts = [...new Set(state.people.map(p => p.dept))];
+      sel.innerHTML = '<option value="ALL">All Departments</option>' + depts.map(d => `<option value="${d}">${d}</option>`).join('');
+      sel.value = depts.includes(cur) ? cur : 'ALL';
+    }
+
+    function renderKpis() {
+      const date = document.getElementById('dailyDate').value || DEFAULT_DATE;
+      const people = getFilteredPeople();
+      let present = 0, absent = 0, woCo = 0, paidOt = 0;
+      people.forEach(p => {
+        const r = state.records[recKey(date, p.id)];
+        const approved = r && r.approval === 'APPROVED';
+        const st = approved ? r.status : '';
+        if (st === 'P' || st === 'H') present++;
+        else if (st === 'WO' || st === 'CO') woCo++;
+        else absent++;
+        if (approved && p.otEligible) paidOt += Number(r.otHours) || 0;
+      });
+      const pendingCount = Object.values(state.records).filter(r => r.approval === 'PENDING_ADMIN').length;
+      document.getElementById('kpiPresent').textContent = present;
+      document.getElementById('kpiAbsent').textContent = absent;
+      document.getElementById('kpiWoCo').textContent = woCo;
+      document.getElementById('kpiPaidOt').textContent = paidOt;
+      document.getElementById('kpiPending').textContent = pendingCount;
+      document.getElementById('pendingBadgeCount').textContent = pendingCount;
+    }
+
+    function renderDailyTable() {
+      const date = document.getElementById('dailyDate').value || DEFAULT_DATE;
+      const people = getFilteredPeople();
+      const tbody = document.getElementById('dailyTableBody');
+      const empty = document.getElementById('dailyEmpty');
+      if (!people.length) { tbody.innerHTML = ''; empty.classList.remove('hidden'); return; }
+      empty.classList.add('hidden');
+      tbody.innerHTML = people.map(p => {
+        const r = state.records[recKey(date, p.id)] || {};
+        const approved = r.approval === 'APPROVED';
+        const activeStatus = approved ? r.status : '';
+        const pendingBadge = r.approval === 'PENDING_ADMIN'
+          ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Pending (${r.pendingStatus || r.status})</span>`
+          : r.approval === 'REJECTED'
+            ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">Rejected</span>'
+            : approved ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Approved</span>'
+              : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold">Unmarked</span>';
+        const pills = STATUS_CODES.map(code => `<button type="button" onclick="setAdminStatus('${p.id}','${code}')" class="pill-btn px-2 py-1 rounded-lg text-[11px] font-bold border ${activeStatus === code ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">${code}</button>`).join('');
+        return `<tr>
+          <td class="py-2.5 px-3"><div class="font-bold text-slate-900">${p.name}</div><div class="text-[11px] text-slate-500">${p.id} • ${p.dept}</div></td>
+          <td class="py-2.5 px-3"><div class="flex items-center gap-1 flex-wrap">${pills}</div></td>
+          <td class="py-2.5 px-3 whitespace-nowrap">${pendingBadge}</td>
+          <td class="py-2.5 px-3"><input type="number" min="0" step="0.5" value="${approved ? (r.otHours || 0) : 0}" onchange="setAdminOt('${p.id}', this.value)" class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-xs" /></td>
+          <td class="py-2.5 px-3 font-bold text-slate-800">${p.coBalance || 0}</td>
+          <td class="py-2.5 px-3"><input type="text" value="${r.remarks || ''}" onchange="setAdminRemarks('${p.id}', this.value)" placeholder="Note..." class="w-28 px-2 py-1 rounded-lg border border-slate-300 text-xs" /></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderApprovals() {
+      const box = document.getElementById('approvalsList');
+      const entries = Object.entries(state.records).filter(([, r]) => r.approval === 'PENDING_ADMIN');
+      if (!entries.length) return (box.innerHTML = '<div class="glass-card rounded-2xl border border-slate-200 p-6 text-xs text-slate-500 col-span-2">No pending staff requests.</div>');
+      box.innerHTML = entries.map(([k, r]) => {
+        const [date, pid] = k.split('__');
+        const person = state.people.find(p => p.id === pid);
+        return `<div class="glass-card rounded-2xl border border-amber-200 p-4 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-extrabold text-slate-900">${person ? person.name : pid} (${pid})</div>
+            <div class="text-xs text-slate-600 mt-0.5">Date: <b>${date}</b> • Request: <b class="text-amber-700">${r.pendingStatus || r.status}</b></div>
+            ${r.pendingNote ? `<div class="text-[11px] text-slate-500 mt-0.5">Note: ${r.pendingNote}</div>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="approveRequest('${k}')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800">Approve</button>
+            <button type="button" onclick="rejectRequest('${k}')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">Reject</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderDirectory() {
+      document.getElementById('directoryTableBody').innerHTML = state.people.map(p => `<tr>
+        <td class="py-2.5 px-3 font-bold">${p.id}</td>
+        <td class="py-2.5 px-3">${p.name}</td>
+        <td class="py-2.5 px-3">${p.dept}</td>
+        <td class="py-2.5 px-3 font-bold">${p.coBalance || 0}</td>
+        <td class="py-2.5 px-3"><button type="button" onclick="removeEmployee('${p.id}')" class="text-rose-600 font-bold hover:underline">Remove</button></td>
+      </tr>`).join('');
+    }
+
+    function renderMonthly() {
+      const ym = document.getElementById('monthPicker').value || DEFAULT_DATE.slice(0, 7);
+      document.getElementById('monthlyTableBody').innerHTML = state.people.map(p => {
+        const c = { P: 0, A: 0, H: 0, L: 0, WO: 0, CO: 0, ot: 0 };
+        Object.entries(state.records).forEach(([k, r]) => {
+          const [d, pid] = k.split('__');
+          if (pid === p.id && d.startsWith(ym) && r.approval === 'APPROVED') {
+            if (c[r.status] !== undefined) c[r.status]++;
+            c.ot += Number(r.otHours) || 0;
+          }
+        });
+        return `<tr>
+          <td class="py-2.5 px-3 font-bold">${p.name} <span class="text-slate-400 font-normal">(${p.id})</span></td>
+          <td class="py-2.5 px-3">${c.P}</td><td class="py-2.5 px-3">${c.A}</td><td class="py-2.5 px-3">${c.H}</td>
+          <td class="py-2.5 px-3">${c.L}</td><td class="py-2.5 px-3">${c.WO}</td><td class="py-2.5 px-3">${c.CO}</td>
+          <td class="py-2.5 px-3 font-bold">${c.ot}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderDeptOptions();
+      renderKpis();
+      renderDailyTable();
+      renderApprovals();
+      renderDirectory();
+      if (session.role === 'STAFF') renderStaffRequests();
+    }
+
+    initManifest();
+    document.getElementById('dailyDate').value = DEFAULT_DATE;
+    document.getElementById('staffDate').value = DEFAULT_DATE;
+    document.getElementById('monthPicker').value = DEFAULT_DATE.slice(0, 7);
+    syncSessionUI();
+    connectCloudFromStorage();
+  </script>
+</body>
+</html>
