@@ -1,0 +1,21 @@
+
+/* Sree Sumangala enterprise industrial theme */
+body{background:linear-gradient(110deg,rgba(5,17,35,.88),rgba(10,40,71,.72)),url('ubc-background.png') center center / cover fixed!important;color:#132d49}
+header{background:linear-gradient(110deg,rgba(4,20,42,.96),rgba(6,45,83,.95))!important;border-bottom:3px solid #4db4e8;box-shadow:0 9px 35px #0005}
+header .brand{min-height:83px}header h1{font-size:clamp(19px,2.4vw,28px);letter-spacing:.3px}header img{max-width:200px;max-height:65px}
+main{max-width:1200px;padding:22px 16px}
+.card{background:rgba(255,255,255,.94);backdrop-filter:blur(13px);border:1px solid rgba(255,255,255,.66);box-shadow:0 14px 45px #061a3455;border-radius:18px}
+#app>div:first-child{color:#e9f5ff;display:flex;align-items:center;gap:12px;font-weight:650;flex-wrap:wrap}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px;padding:8px;background:rgba(4,19,39,.83);border:1px solid #ffffff40;border-radius:16px}
+nav button{background:transparent;color:#e8f3ff;border:1px solid transparent;font-weight:700;letter-spacing:.1px}
+nav button.active{background:linear-gradient(115deg,#1375ba,#0c4a8a);color:white;box-shadow:0 4px 12px #0004;border-color:#61c4f3}
+nav button:hover:not(.active){background:#ffffff22}
+button{font-weight:700;transition:filter .15s,transform .15s}button:hover{filter:brightness(1.08)}button:active{transform:scale(.98)}
+#dashboardCards .card{background:linear-gradient(145deg,#f0f8ff,#dbeaf8)!important;border:1px solid #bfd7ec;box-shadow:none;margin:0}
+#dashboardCards strong{font-size:34px!important}
+input,select,textarea{background:#f8fbff;border-color:#b9cee1}input:focus,select:focus,textarea:focus{outline:2px solid #46a9e3;outline-offset:1px}
+.card h2{border-left:5px solid #1683c3;padding-left:13px;color:#0b3159;margin-top:4px}
+th{background:#123c66;color:white}tr:nth-child(even) td{background:#f2f7fc}
+#message{background:#e6f5ed;border-left:4px solid #15976c}
+#login{max-width:560px;margin:65px auto}
+@media(max-width:650px){main{padding:12px}nav{gap:3px}nav button{flex:1 1 45%;padding:10px 7px}header .brand{min-height:70px}header img{max-width:120px}.card{padding:15px}}
